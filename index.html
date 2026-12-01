@@ -391,13 +391,14 @@ function makeStatus(item, index) {
   return element("span", "status-icon pending", "○");
 }
 
-// Mở KHBD: tích xanh mục hiện tại, tô đỏ các mục trước chưa mở.
+// Mở KHBD hiện tại, sau đó tự chuyển và mở KHBD kế tiếp.
 function openCurrent() {
   const item = links[currentIndex];
 
   if (!item) return;
 
-  window.open(item.url, "_blank", "noopener,noreferrer");
+  // Mở link hiện tại ngay trong thao tác bấm của người dùng.
+  window.open(item.url, "_blank");
 
   item.done = true;
   item.skipped = false;
@@ -409,6 +410,34 @@ function openCurrent() {
   }
 
   render();
+
+  // Tự chuyển sang KHBD kế tiếp và thử mở link đó.
+  if (currentIndex < links.length - 1) {
+    const nextIndex = currentIndex + 1;
+
+    setTimeout(() => {
+      currentIndex = nextIndex;
+      const nextItem = links[currentIndex];
+
+      render();
+
+      // Trình duyệt có thể chặn cửa sổ bật lên tự động.
+      const nextWindow = window.open(nextItem.url, "_blank");
+
+      if (!nextWindow) {
+        const note = element(
+          "p",
+          "note",
+          "Đã chuyển sang KHBD tiếp theo. Nếu link chưa tự mở, hãy cho phép cửa sổ bật lên (pop-up) của trang này rồi bấm “↗ Mở KHBD”."
+        );
+        card.append(note);
+      } else {
+        nextItem.done = true;
+        nextItem.skipped = false;
+        render();
+      }
+    }, 800);
+  }
 }
 
 // Chuyển sang KHBD kế tiếp, không đổi trạng thái icon.
@@ -482,18 +511,10 @@ function render() {
   anchor.target = "_blank";
   anchor.rel = "noopener noreferrer";
 
-  // Bấm trực tiếp URL cũng đánh dấu đã mở.
-  anchor.addEventListener("click", () => {
-    item.done = true;
-    item.skipped = false;
-
-    for (let i = 0; i < currentIndex; i++) {
-      if (!links[i].done) {
-        links[i].skipped = true;
-      }
-    }
-
-    setTimeout(render, 100);
+  // Bấm trực tiếp URL cũng chạy quy trình tự chuyển sang KHBD kế tiếp.
+  anchor.addEventListener("click", (event) => {
+    event.preventDefault();
+    openCurrent();
   });
 
   card.append(anchor);
